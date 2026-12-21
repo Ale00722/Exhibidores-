@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exhibidores - Gestión de Turnos y Horarios</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- Barra superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-lg font-bold text-slate-900 leading-tight truncate">Exhibidores</h1>
+                    <p class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span id="sync-text">Conectando...</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openScheduleModal()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors" title="Configurar horarios">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Horarios</span>
+                </button>
+                <button id="btn-toggle-reg" onclick="toggleRegistration()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                    <span>Dar el OK</span>
+                </button>
+                <button id="btn-new-appt" onclick="openModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 shadow-sm transition-colors">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Nuevo Turno</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- Tarjetas de resumen (KPIs) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                    <span>Turnos Hoy</span>
+                    <i data-lucide="calendar-days" class="w-4 h-4 text-brand-500"></i>
+                </div>
+                <div id="stat-today" class="text-2xl font-extrabold text-slate-900">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                    <span>Confirmados</span>
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+                </div>
+                <div id="stat-confirmed" class="text-2xl font-extrabold text-emerald-600">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                    <span>Pendientes</span>
+                    <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+                </div>
+                <div id="stat-pending" class="text-2xl font-extrabold text-amber-600">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-1">
+                    <span>Cancelados</span>
+                    <i data-lucide="x-circle" class="w-4 h-4 text-rose-500"></i>
+                </div>
+                <div id="stat-cancelled" class="text-2xl font-extrabold text-rose-600">0</div>
+            </div>
+        </section>
+
+        <!-- Barra de filtros -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="changeDateFilter(-1)" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600" title="Día anterior">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <input type="date" id="date-filter" onchange="renderAppointments()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <button onclick="changeDateFilter(1)" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600" title="Día siguiente">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+                <button onclick="setTodayFilter()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">Hoy</button>
+                <button onclick="clearDateFilter()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-brand-600 hover:bg-brand-50">Ver todos</button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <select id="status-filter" onchange="renderAppointments()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="all">Todos los estados</option>
+                    <option value="confirmado">Confirmados</option>
+                    <option value="pendiente">Pendientes</option>
+                    <option value="completado">Completados</option>
+                    <option value="cancelado">Cancelados</option>
+                </select>
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="renderAppointments()" placeholder="Buscar persona o exhibidor..." class="w-full sm:w-56 pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+        </section>
+
+        <!-- Horarios disponibles para reservar tocando -->
+        <section id="slots-board-section" class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <h2 id="slots-board-title" class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="clock" class="w-4 h-4 text-brand-600"></i>
+                        <span>Horarios disponibles</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Tocá un horario libre para anotarte directamente.</p>
+                </div>
+                <span id="slots-board-status" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600"></span>
+            </div>
+            <div id="slots-board" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </section>
+
+        <!-- Lista de turnos -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 id="list-title" class="text-sm font-bold text-slate-900">Turnos</h2>
+                <span id="results-count" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 turnos</span>
+            </div>
+
+            <div id="appointments-list" class="divide-y divide-slate-100"></div>
+
+            <!-- Estado vacío -->
+            <div id="empty-state" class="hidden py-12 px-4 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="calendar-off" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-sm font-bold text-slate-800">No hay turnos registrados</h3>
+                <p class="text-xs text-slate-500 mt-1">Probá cambiando los filtros o agendá un nuevo turno (máx. 2 personas por horario).</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal para nuevo / editar turno -->
+    <div id="appointment-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md max-h-[92vh] overflow-y-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+                <h3 id="modal-title" class="text-base font-bold text-slate-900">Nuevo Turno</h3>
+                <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="appointment-form" onsubmit="saveAppointment(event)" class="p-5 space-y-4">
+                <input type="hidden" id="edit-id">
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre y apellido *</label>
+                    <input type="text" id="appt-client" required placeholder="Ej: Ana García" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha *</label>
+                        <input type="date" id="appt-date" required onchange="updateSlotAvailability()" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Horario *</label>
+                        <select id="appt-time" required onchange="updateSlotAvailability()" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </select>
+                    </div>
+                </div>
+
+                <div id="slot-availability" class="hidden text-xs font-medium px-3.5 py-2 rounded-xl border"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono / WhatsApp</label>
+                        <input type="tel" id="appt-phone" placeholder="Ej: 11 1234-5678" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Exhibidor / Punto</label>
+                        <input type="text" id="appt-service" placeholder="Ej: Exhibidor Plaza" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Duración (min)</label>
+                        <input type="number" id="appt-duration" value="120" min="15" step="15" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Estado</label>
+                        <select id="appt-status" onchange="updateSlotAvailability()" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="pendiente">Pendiente</option>
+                            <option value="confirmado">Confirmado</option>
+                            <option value="completado">Completado</option>
+                            <option value="cancelado">Cancelado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Notas</label>
+                    <textarea id="appt-notes" rows="2" placeholder="Observaciones opcionales..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" id="btn-save-appt" class="px-4 py-2 rounded-xl text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 shadow-sm">Guardar Turno</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para configurar horarios disponibles -->
+    <div id="schedule-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md max-h-[92vh] overflow-y-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+                <h3 class="text-base font-bold text-slate-900">Configurar Horarios</h3>
+                <button onclick="closeScheduleModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-xs text-slate-500">Definí las franjas horarias que los demás podrán elegir al anotarse (ej: de 12 a 14, de 14 a 16).</p>
+                
+                <div class="flex items-end gap-2">
+                    <div class="flex-1">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Desde</label>
+                        <input type="time" id="new-slot-start" value="12:00" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hasta</label>
+                        <input type="time" id="new-slot-end" value="14:00" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <button type="button" onclick="addTimeSlot()" class="px-3.5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 shadow-sm shrink-0">
+                        Agregar
+                    </button>
+                </div>
+
+                <div class="border-t border-slate-100 pt-3">
+                    <h4 class="text-xs font-bold text-slate-700 mb-2">Horarios activos</h4>
+                    <div id="time-slots-list" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificación Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all duration-300 translate-y-20 opacity-0 pointer-events-none">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-message">Listo</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'exhibidores-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+
+        const MAX_PER_SLOT = 2;
+        let isRegistrationOpen = false;
+        let appointments = [];
+        let timeSlots = ['12:00 a 14:00', '14:00 a 16:00', '16:00 a 18:00'];
+
+        function refreshIcons() {
+            if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                lucide.createIcons();
+            }
+        }
+
+        function getTodayString() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            const icon = toast.querySelector('i');
+            const msgEl = document.getElementById('toast-message');
+            if (msgEl) msgEl.textContent = msg;
+
+            if (icon) {
+                icon.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle');
+                icon.className = isError ? 'w-4 h-4 text-rose-400' : 'w-4 h-4 text-emerald-400';
+            }
+            refreshIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function updateRegistrationUI() {
+            const btn = document.getElementById('btn-toggle-reg');
+            const newBtn = document.getElementById('btn-new-appt');
+
+            if (btn) {
+                if (isRegistrationOpen) {
+                    btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors';
+                    btn.innerHTML = `<i data-lucide="unlock" class="w-4 h-4"></i><span>OK dado (Abierto)</span>`;
+                } else {
+                    btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors';
+                    btn.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i><span>Dar el OK</span>`;
+                }
+            }
+
+            if (newBtn) {
+                newBtn.disabled = !isRegistrationOpen;
+                if (isRegistrationOpen) {
+                    newBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    newBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            }
+
+            renderSlotsBoard();
+            refreshIcons();
+        }
+
+        async function toggleRegistration() {
+            isRegistrationOpen = !isRegistrationOpen;
+            updateRegistrationUI();
+
+            if (db && currentUser) {
+                try {
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'config');
+                    await setDoc(settingsRef, { isRegistrationOpen }, { merge: true });
+                } catch (err) {
+                    console.error("Error al guardar estado:", err);
+                    showToast('Error al sincronizar el estado', true);
+                }
+            }
+
+            showToast(isRegistrationOpen ? 'Inscripciones habilitadas' : 'Inscripciones pausadas');
+        }
+
+        async function initCloud() {
+            const syncText = document.getElementById('sync-text');
+            const syncDot = document.getElementById('sync-dot');
+
+            if (!firebaseConfig) {
+                if (syncText) syncText.textContent = 'Modo local';
+                if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+
+                const apptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'appointments');
+                onSnapshot(apptsRef, (snapshot) => {
+                    appointments = [];
+                    snapshot.forEach((docSnap) => {
+                        appointments.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    renderAppointments();
+                }, (error) => {
+                    console.error("Error al sincronizar turnos:", error);
+                    showToast('Error de sincronización', true);
+                });
+
+                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'config');
+                onSnapshot(settingsRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        isRegistrationOpen = Boolean(data.isRegistrationOpen);
+                        if (Array.isArray(data.timeSlots)) {
+                            timeSlots = data.timeSlots;
+                        }
+                    } else {
+                        isRegistrationOpen = false;
+                    }
+                    updateRegistrationUI();
+                    renderTimeSlots();
+                    populateTimeSelect();
+                }, (error) => {
+                    console.error("Error al sincronizar configuración:", error);
+                });
+
+                if (syncText) syncText.textContent = 'En vivo';
+                if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+            } catch (err) {
+                console.error("Error inicializando la nube:", err);
+                if (syncText) syncText.textContent = 'Modo local';
+                if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            }
+        }
+
+        function countInSlot(date, time, excludeId = null) {
+            return appointments.filter(a =>
+                a.date === date &&
+                a.time === time &&
+                a.status !== 'cancelado' &&
+                a.id !== excludeId
+            ).length;
+        }
+
+        function updateSlotAvailability() {
+            const dateEl = document.getElementById('appt-date');
+            const timeEl = document.getElementById('appt-time');
+            const statusEl = document.getElementById('appt-status');
+            const editEl = document.getElementById('edit-id');
+            const infoEl = document.getElementById('slot-availability');
+            const saveBtn = document.getElementById('btn-save-appt');
+            if (!dateEl || !timeEl || !infoEl || !saveBtn) return;
+
+            const date = dateEl.value;
+            const time = timeEl.value;
+            const status = statusEl ? statusEl.value : 'pendiente';
+            const editId = editEl ? editEl.value : '';
+
+            if (!date || !time || status === 'cancelado') {
+                infoEl.classList.add('hidden');
+                saveBtn.disabled = false;
+                saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            const count = countInSlot(date, time, editId || null);
+            const remaining = MAX_PER_SLOT - count;
+            infoEl.classList.remove('hidden');
+
+            if (remaining <= 0) {
+                infoEl.className = 'text-xs font-medium px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 flex items-center gap-2';
+                infoEl.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i> Horario completo (${count}/${MAX_PER_SLOT} personas). Elegí otro horario.`;
+                saveBtn.disabled = true;
+                saveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                infoEl.className = 'text-xs font-medium px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center gap-2';
+                infoEl.innerHTML = `<i data-lucide="users" class="w-4 h-4 shrink-0"></i> Cupo disponible: ${count}/${MAX_PER_SLOT} ocupados (queda ${remaining}).`;
+                saveBtn.disabled = false;
+                saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+            refreshIcons();
+        }
+
+        const statusStyles = {
+            confirmado: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', label: 'Confirmado' },
+            pendiente: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', label: 'Pendiente' },
+            completado: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', label: 'Completado' },
+            cancelado: { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', label: 'Cancelado' }
+        };
+
+        function updateStats() {
+            const today = getTodayString();
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+            setVal('stat-today', appointments.filter(a => a.date === today && a.status !== 'cancelado').length);
+            setVal('stat-confirmed', appointments.filter(a => a.status === 'confirmado').length);
+            setVal('stat-pending', appointments.filter(a => a.status === 'pendiente').length);
+            setVal('stat-cancelled', appointments.filter(a => a.status === 'cancelado').length);
+        }
+
+        function formatDateDisplay(dateStr) {
+            if (!dateStr) return '';
+            const [y, m, d] = dateStr.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        function renderAppointments() {
+            const listEl = document.getElementById('appointments-list');
+            const emptyState = document.getElementById('empty-state');
+            if (!listEl || !emptyState) return;
+
+            const dateFilterEl = document.getElementById('date-filter');
+            const statusFilterEl = document.getElementById('status-filter');
+            const searchInputEl = document.getElementById('search-input');
+
+            const dateFilter = dateFilterEl ? dateFilterEl.value : '';
+            const statusFilter = statusFilterEl ? statusFilterEl.value : 'all';
+            const searchQuery = searchInputEl ? searchInputEl.value.toLowerCase().trim() : '';
+
+            const filtered = appointments.filter(a => {
+                const matchDate = !dateFilter || a.date === dateFilter;
+                const matchStatus = statusFilter === 'all' || a.status === statusFilter;
+                const matchSearch = !searchQuery ||
+                    (a.clientName && a.clientName.toLowerCase().includes(searchQuery)) ||
+                    (a.service && a.service.toLowerCase().includes(searchQuery)) ||
+                    (a.phone && a.phone.toLowerCase().includes(searchQuery));
+                return matchDate && matchStatus && matchSearch;
+            });
+
+            filtered.sort((a, b) => {
+                if (a.date !== b.date) return (a.date || '').localeCompare(b.date || '');
+                return (a.time || '').localeCompare(b.time || '');
+            });
+
+            const countEl = document.getElementById('results-count');
+            if (countEl) countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'turno' : 'turnos'}`;
+            const titleEl = document.getElementById('list-title');
+            if (titleEl) titleEl.textContent = dateFilter ? `Turnos del ${formatDateDisplay(dateFilter)}` : 'Todos los Turnos';
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                listEl.innerHTML = filtered.map(appt => {
+                    const st = statusStyles[appt.status] || statusStyles.pendiente;
+                    const slotCount = countInSlot(appt.date, appt.time);
+                    const isFull = slotCount >= MAX_PER_SLOT;
+                    return `
+                        <div class="p-4 sm:px-6 hover:bg-slate-50/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-700 flex flex-col items-center justify-center shrink-0 border border-brand-100">
+                                    <i data-lucide="clock" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(appt.clientName)}</span>
+                                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${st.bg} ${st.text} ${st.border}">${st.label}</span>
+                                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isFull ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-600'}">${slotCount}/${MAX_PER_SLOT} cupos</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                        <span class="font-semibold text-slate-700">${formatDateDisplay(appt.date)} • ${escapeHtml(appt.time)}</span>
+                                        ${appt.service ? `<span>${escapeHtml(appt.service)}</span>` : ''}
+                                        ${appt.phone ? `<span>${escapeHtml(appt.phone)}</span>` : ''}
+                                    </div>
+                                    ${appt.notes ? `<p class="text-xs text-slate-400 mt-1">${escapeHtml(appt.notes)}</p>` : ''}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                                ${appt.status === 'pendiente' ? `
+                                    <button onclick="quickStatus('${appt.id}', 'confirmado')" class="p-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200" title="Confirmar turno">
+                                        <i data-lucide="check" class="w-4 h-4"></i>
+                                    </button>
+                                ` : ''}
+                                <button onclick="editAppointment('${appt.id}')" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200" title="Editar">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteAppointment('${appt.id}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100" title="Eliminar">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            renderSlotsBoard();
+            updateStats();
+            refreshIcons();
+        }
+
+        function renderSlotsBoard() {
+            const board = document.getElementById('slots-board');
+            const titleEl = document.getElementById('slots-board-title');
+            const statusEl = document.getElementById('slots-board-status');
+            if (!board) return;
+
+            const dateFilterEl = document.getElementById('date-filter');
+            const activeDate = (dateFilterEl && dateFilterEl.value) ? dateFilterEl.value : getTodayString();
+
+            if (titleEl) {
+                titleEl.innerHTML = `<i data-lucide="clock" class="w-4 h-4 text-brand-600"></i><span>Horarios disponibles — ${formatDateDisplay(activeDate)}</span>`;
+            }
+
+            if (statusEl) {
+                if (isRegistrationOpen) {
+                    statusEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    statusEl.textContent = 'Inscripción abierta';
+                } else {
+                    statusEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+                    statusEl.textContent = 'Esperando el OK';
+                }
+            }
+
+            if (timeSlots.length === 0) {
+                board.innerHTML = `<p class="text-xs text-slate-400 italic col-span-full">No hay horarios configurados. Usá el botón "Horarios" arriba para agregar franjas.</p>`;
+                return;
+            }
+
+            board.innerHTML = timeSlots.map(slot => {
+                const count = countInSlot(activeDate, slot);
+                const remaining = Math.max(0, MAX_PER_SLOT - count);
+                const isFull = remaining === 0;
+                const canClick = isRegistrationOpen && !isFull;
+
+                const names = appointments
+                    .filter(a => a.date === activeDate && a.time === slot && a.status !== 'cancelado')
+                    .map(a => escapeHtml(a.clientName));
+
+                let cardStyle = 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50 hover:border-emerald-300 cursor-pointer';
+                let badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">${count}/${MAX_PER_SLOT} • ${remaining === 1 ? '1 libre' : `${remaining} libres`}</span>`;
+                let actionText = `<span class="text-[11px] font-bold text-emerald-700 inline-flex items-center gap-1 mt-2">Tocar para anotarme <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>`;
+
+                if (isFull) {
+                    cardStyle = 'border-rose-200 bg-rose-50/40 opacity-75 cursor-not-allowed';
+                    badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Completo (${count}/${MAX_PER_SLOT})</span>`;
+                    actionText = `<span class="text-[11px] font-semibold text-rose-600 mt-2 block">Sin cupos disponibles</span>`;
+                } else if (!isRegistrationOpen) {
+                    cardStyle = 'border-slate-200 bg-slate-50/80 opacity-80 cursor-not-allowed';
+                    badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">${count}/${MAX_PER_SLOT}</span>`;
+                    actionText = `<span class="text-[11px] font-semibold text-slate-500 mt-2 block">Pausado hasta que den el OK</span>`;
+                }
+
+                const encodedSlot = escapeHtml(slot).replace(/'/g, "\\'");
+
+                return `
+                    <button type="button" ${canClick ? `onclick="openModalForSlot('${activeDate}', '${encodedSlot}')"` : `onclick="handleDisabledSlotClick(${isFull})"`} class="text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between ${cardStyle}">
+                        <div class="w-full flex items-center justify-between gap-2">
+                            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(slot)}</span>
+                            ${badgeHtml}
+                        </div>
+                        <div class="mt-2 text-xs text-slate-600">
+                            ${names.length > 0 ? `<span class="font-medium">Anotados:</span> ${names.join(', ')}` : '<span class="text-slate-400">Nadie anotado todavía</span>'}
+                        </div>
+                        ${actionText}
+                    </button>
+                `;
+            }).join('');
+
+            refreshIcons();
+        }
+
+        function handleDisabledSlotClick(isFull) {
+            if (isFull) {
+                showToast(`Ese horario ya está completo (máx. ${MAX_PER_SLOT} personas).`, true);
+            } else {
+                showToast('Las inscripciones están pausadas. Tocá "Dar el OK" para habilitarlas.', true);
+            }
+        }
+
+        function openModalForSlot(date, slot) {
+            if (!isRegistrationOpen) {
+                showToast('Las inscripciones están pausadas. Tocá "Dar el OK" para habilitarlas.', true);
+                return;
+            }
+            if (countInSlot(date, slot) >= MAX_PER_SLOT) {
+                showToast(`Ese horario ya está completo (máx. ${MAX_PER_SLOT} personas).`, true);
+                return;
+            }
+            const form = document.getElementById('appointment-form');
+            if (form) form.reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('modal-title').textContent = 'Anotarme en turno';
+            document.getElementById('appt-date').value = date || getTodayString();
+            populateTimeSelect(slot);
+            document.getElementById('appointment-modal').classList.remove('hidden');
+            updateSlotAvailability();
+        }
+        async function addTimeSlot() {
+            const start = document.getElementById('new-slot-start').value;
+            const end = document.getElementById('new-slot-end').value;
+            if (!start || !end) {
+                showToast('Elegí hora de inicio y fin', true);
+                return;
+            }
+            const label = `${start} a ${end}`;
+            if (timeSlots.includes(label)) {
+                showToast('Ese horario ya está agregado', true);
+                return;
+            }
+            timeSlots.push(label);
+            timeSlots.sort();
+            renderTimeSlots();
+            populateTimeSelect();
+            renderSlotsBoard();
+            await saveTimeSlotsToCloud();
+            showToast(`Horario ${label} agregado`);
+        }
+
+        async function removeTimeSlot(index) {
+            timeSlots.splice(index, 1);
+            renderTimeSlots();
+            populateTimeSelect();
+            renderSlotsBoard();
+            await saveTimeSlotsToCloud();
+            showToast('Horario eliminado');
+        }
+
+        async function saveAppointment(event) {
+            if (event) event.preventDefault();
+
+            const editId = document.getElementById('edit-id').value;
+            const clientName = document.getElementById('appt-client').value.trim();
+            const phone = document.getElementById('appt-phone').value.trim();
+            const service = document.getElementById('appt-service').value.trim() || 'Exhibidor';
+            const date = document.getElementById('appt-date').value;
+            const time = document.getElementById('appt-time').value;
+            const duration = Number(document.getElementById('appt-duration').value) || 60;
+            const status = document.getElementById('appt-status').value || 'pendiente';
+            const notes = document.getElementById('appt-notes').value.trim();
+
+            if (!clientName || !date || !time) {
+                showToast('Completá nombre, fecha y hora.', true);
+                return;
+            }
+
+            if (status !== 'cancelado' && countInSlot(date, time, editId || null) >= MAX_PER_SLOT) {
+                showToast(`Horario completo (máx. ${MAX_PER_SLOT} personas).`, true);
+                return;
+            }
+
+            const apptId = editId || String(Date.now());
+            const apptData = { clientName, phone, service, date, time, duration, status, notes };
+
+            if (db && currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'appointments', apptId);
+                    await setDoc(docRef, apptData, { merge: true });
+                    showToast(editId ? 'Turno actualizado' : 'Turno agendado con éxito');
+                } catch (err) {
+                    console.error("Error guardando turno:", err);
+                    showToast('Error al guardar en la nube', true);
+                    return;
+                }
+            } else {
+                if (editId) {
+                    const idx = appointments.findIndex(a => a.id === editId);
+                    if (idx !== -1) appointments[idx] = { id: editId, ...apptData };
+                } else {
+                    appointments.push({ id: apptId, ...apptData });
+                }
+                renderAppointments();
+                showToast(editId ? 'Turno actualizado' : 'Turno agendado con éxito');
+            }
+
+            closeModal();
+        }
+
+        function editAppointment(id) {
+            const appt = appointments.find(a => a.id === id);
+            if (!appt) return;
+
+            document.getElementById('edit-id').value = appt.id;
+            document.getElementById('modal-title').textContent = 'Editar Turno';
+            document.getElementById('appt-client').value = appt.clientName || '';
+            document.getElementById('appt-phone').value = appt.phone || '';
+            document.getElementById('appt-service').value = appt.service || '';
+            document.getElementById('appt-date').value = appt.date || getTodayString();
+            populateTimeSelect(appt.time || '');
+            document.getElementById('appt-duration').value = appt.duration || 60;
+            document.getElementById('appt-status').value = appt.status || 'pendiente';
+            document.getElementById('appt-notes').value = appt.notes || '';
+
+            document.getElementById('appointment-modal').classList.remove('hidden');
+            updateSlotAvailability();
+        }
+
+        function openModal() {
+            if (!isRegistrationOpen) {
+                showToast('Las inscripciones están pausadas. Tocá "Dar el OK" para habilitarlas.', true);
+                return;
+            }
+            const form = document.getElementById('appointment-form');
+            if (form) form.reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('modal-title').textContent = 'Nuevo Turno';
+            const dateFilter = document.getElementById('date-filter');
+            document.getElementById('appt-date').value = (dateFilter && dateFilter.value) ? dateFilter.value : getTodayString();
+            populateTimeSelect();
+            document.getElementById('appointment-modal').classList.remove('hidden');
+            updateSlotAvailability();
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('appointment-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function openScheduleModal() {
+            renderTimeSlots();
+            const modal = document.getElementById('schedule-modal');
+            if (modal) modal.classList.remove('hidden');
+            refreshIcons();
+        }
+
+        function closeScheduleModal() {
+            const modal = document.getElementById('schedule-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function populateTimeSelect(selectedValue = '') {
+            const select = document.getElementById('appt-time');
+            if (!select) return;
+            if (timeSlots.length === 0) {
+                select.innerHTML = `<option value="">Sin horarios configurados</option>`;
+                return;
+            }
+            select.innerHTML = timeSlots.map(slot => {
+                const escaped = escapeHtml(slot);
+                const isSelected = slot === selectedValue ? 'selected' : '';
+                return `<option value="${escaped}" ${isSelected}>${escaped}</option>`;
+            }).join('');
+        }
+
+        function renderTimeSlots() {
+            const list = document.getElementById('time-slots-list');
+            if (!list) return;
+            if (timeSlots.length === 0) {
+                list.innerHTML = `<p class="text-xs text-slate-400 italic">No hay horarios cargados.</p>`;
+                return;
+            }
+            list.innerHTML = timeSlots.map((slot, index) => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                    <span class="text-xs font-bold text-slate-800">${escapeHtml(slot)}</span>
+                    <button type="button" onclick="removeTimeSlot(${index})" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100" title="Eliminar horario">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            refreshIcons();
+        }
+
+        async function saveTimeSlotsToCloud() {
+            if (db && currentUser) {
+                try {
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'config');
+                    await setDoc(settingsRef, { timeSlots }, { merge: true });
+                } catch (err) {
+                    console.error("Error al guardar horarios:", err);
+                    showToast('Error al sincronizar horarios', true);
+                }
+            }
+        }
+
+        function changeDateFilter(delta) {
+            const dateFilter = document.getElementById('date-filter');
+            if (!dateFilter) return;
+            const current = dateFilter.value ? new Date(dateFilter.value + 'T12:00:00') : new Date();
+            current.setDate(current.getDate() + delta);
+            const y = current.getFullYear();
+            const m = String(current.getMonth() + 1).padStart(2, '0');
+            const d = String(current.getDate()).padStart(2, '0');
+            dateFilter.value = `${y}-${m}-${d}`;
+            renderAppointments();
+        }
+
+        function setTodayFilter() {
+            const dateFilter = document.getElementById('date-filter');
+            if (dateFilter) {
+                dateFilter.value = getTodayString();
+                renderAppointments();
+            }
+        }
+
+        function clearDateFilter() {
+            const dateFilter = document.getElementById('date-filter');
+            if (dateFilter) {
+                dateFilter.value = '';
+                renderAppointments();
+            }
+        }
+
+        async function quickStatus(id, newStatus) {
+            const appt = appointments.find(a => a.id === id);
+            if (!appt) return;
+
+            if (db && currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'appointments', id);
+                    await setDoc(docRef, { status: newStatus }, { merge: true });
+                    showToast(`Estado actualizado a ${newStatus}`);
+                } catch (err) {
+                    console.error("Error actualizando estado:", err);
+                    showToast('Error al actualizar estado', true);
+                }
+            } else {
+                appt.status = newStatus;
+                renderAppointments();
+                showToast(`Estado actualizado a ${newStatus}`);
+            }
+        }
+
+        async function deleteAppointment(id) {
+            if (db && currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'appointments', id);
+                    await deleteDoc(docRef);
+                    showToast('Turno eliminado');
+                } catch (err) {
+                    console.error("Error eliminando turno:", err);
+                    showToast('Error al eliminar', true);
+                }
+            } else {
+                appointments = appointments.filter(a => a.id !== id);
+                renderAppointments();
+                showToast('Turno eliminado');
+            }
+        }
+
+        // Exponer funciones al HTML
+        window.toggleRegistration = toggleRegistration;
+        window.openModal = openModal;
+        window.closeModal = closeModal;
+        window.saveAppointment = saveAppointment;
+        window.editAppointment = editAppointment;
+        window.quickStatus = quickStatus;
+        window.deleteAppointment = deleteAppointment;
+        window.renderAppointments = renderAppointments;
+        window.changeDateFilter = changeDateFilter;
+        window.setTodayFilter = setTodayFilter;
+        window.clearDateFilter = clearDateFilter;
+        window.updateSlotAvailability = updateSlotAvailability;
+        window.openScheduleModal = openScheduleModal;
+        window.closeScheduleModal = closeScheduleModal;
+        window.addTimeSlot = addTimeSlot;
+        window.removeTimeSlot = removeTimeSlot;
+        window.openModalForSlot = openModalForSlot;
+        window.handleDisabledSlotClick = handleDisabledSlotClick;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const dateFilter = document.getElementById('date-filter');
+            if (dateFilter) dateFilter.value = getTodayString();
+            populateTimeSelect();
+            renderTimeSlots();
+            updateRegistrationUI();
+            renderAppointments();
+            initCloud();
+        });
+    </script>
+</body>
+</html>
