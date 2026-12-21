@@ -285,7 +285,14 @@
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'exhibidores-app';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const firebaseConfig = {
+  apiKey: "AIzaSyDFscHZkqmI7kpG4M_HYf625qHGmKdo4GQ",
+  authDomain: "exhibidores-turnos.firebaseapp.com",
+  projectId: "exhibidores-turnos",
+  storageBucket: "exhibidores-turnos.firebasestorage.app",
+  messagingSenderId: "291705350526",
+  appId: "1:291705350526:web:8267d423d938ac3011ab2f"
+};
 
         let db = null;
         let auth = null;
